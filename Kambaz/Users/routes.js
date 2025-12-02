@@ -1,6 +1,7 @@
 import UsersDao from "./dao.js";
 export default function UserRoutes(app, db) {
     const dao = UsersDao(db);
+
     const createUser = (req, res) => {
         const newUser = dao.createUser(req.body);
         res.json(newUser);
@@ -22,10 +23,11 @@ export default function UserRoutes(app, db) {
     };
 
     const updateUser = (req, res) => {
-        const userId = req.params.userId;
+        const { userId } = req.params;
         const userUpdates = req.body;
         dao.updateUser(userId, userUpdates);
-        currentUser = dao.findUserById(userId);
+        const currentUser = dao.findUserById(userId);
+        req.session["currentUser"] = currentUser;
         res.json(currentUser);
     };
 
@@ -36,30 +38,53 @@ export default function UserRoutes(app, db) {
     };
 
     const signup = (req, res) => {
-        const user = dao.findUserByUsername(req.body.username);
-        if (user) {
-            res.status(400).json({ message: "Username already in use" });
+        const { username } = req.body || {};
+        if (!username) {
+            res.status(400).json({ message: "Username is required" });
             return;
         }
-        currentUser = dao.createUser(req.body);
+        const existing = dao.findUserByUsername(username);
+        if (existing) {
+            res.status(400).json({ message: "Username already taken" });
+            return;
+        }
+        const currentUser = dao.createUser(req.body);
+        req.session["currentUser"] = currentUser;
         res.json(currentUser);
     };
 
     const signin = (req, res) => {
-        const { username, password } = req.body;
-        currentUser = dao.findUserByCredentials(username, password);
+        const { username, password } = req.body || {};
+        if (!username || !password) {
+            res.status(400).json({ message: "Missing credentials" });
+            return;
+        }
+        const currentUser = dao.findUserByCredentials(username, password);
+        if (!currentUser) {
+            res
+                .status(401)
+                .json({ message: "Unable to login. Try again later." });
+            return;
+        }
+        req.session["currentUser"] = currentUser;
         res.json(currentUser);
     };
 
     const profile = (req, res) => {
+        const currentUser = req.session["currentUser"];
+        if (!currentUser) {
+            res.sendStatus(401);
+            return;
+        }
         res.json(currentUser);
     };
 
     const signout = (req, res) => {
-        currentUser = null;
-        res.sendStatus(200);
+        req.session.destroy(() => {
+            res.sendStatus(200);
+        });
     };
-    
+
     app.post("/api/users", createUser);
     app.get("/api/users", findAllUsers);
     app.get("/api/users/:userId", findUserById);

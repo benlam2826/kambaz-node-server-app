@@ -8,6 +8,15 @@ export default function UserRoutes(app) {
         res.json(user);
     };
 
+    const getCurrentUser = (req, res) => {
+    const currentUser = req.session["currentUser"];
+    if (!currentUser) {
+      res.sendStatus(401);
+      return;
+    }
+    res.json(currentUser);
+  };
+
     const findAllUsers = async (req, res) => {
         const { role, name } = req.query;
         if (role) {
@@ -94,6 +103,7 @@ export default function UserRoutes(app) {
     };
 
     app.post("/api/users", createUser);
+    app.get("/api/users/current", getCurrentUser);
     app.get("/api/users", findAllUsers);
     app.get("/api/users/:userId", findUserById);
     app.put("/api/users/:userId", updateUser);

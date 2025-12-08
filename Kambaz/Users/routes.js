@@ -2,9 +2,18 @@ import UsersDao from "./dao.js";
 
 export default function UserRoutes(app) {
     const dao = UsersDao();
+    const allowedRoles = ["STUDENT", "FACULTY", "ADMIN", "USER"];
+
+    const normalizeRole = (roleFromRequest) => {
+        const upper = typeof roleFromRequest === "string" ? roleFromRequest.toUpperCase() : "";
+        return allowedRoles.includes(upper) ? upper : "STUDENT";
+    };
 
     const createUser = async (req, res) => {
-        const user = await dao.createUser(req.body);
+        const user = await dao.createUser({
+            ...req.body,
+            role: normalizeRole(req.body.role),
+        });
         res.json(user);
     };
 
@@ -69,7 +78,10 @@ export default function UserRoutes(app) {
             res.status(400).json({ message: "Username already taken" });
             return;
         }
-        const currentUser = await dao.createUser(req.body);
+        const currentUser = await dao.createUser({
+            ...req.body,
+            role: normalizeRole(req.body.role),
+        });
         req.session["currentUser"] = currentUser;
         res.json(currentUser);
     };

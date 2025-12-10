@@ -73,17 +73,27 @@ export default function UserRoutes(app) {
     };
 
     const signup = async (req, res) => {
-        const existing = await dao.findUserByUsername(req.body.username);
-        if (existing) {
-            res.status(400).json({ message: "Username already taken" });
+        const { username, password, firstName, lastName, dob, email, role } = req.body || {};
+        if (!username || !password || !firstName || !lastName || !dob || !email) {
+            res.status(400).json({ message: "Username, password, first name, last name, dob, and email are required" });
             return;
         }
-        const currentUser = await dao.createUser({
-            ...req.body,
-            role: normalizeRole(req.body.role),
-        });
-        req.session["currentUser"] = currentUser;
-        res.json(currentUser);
+        try {
+            const existing = await dao.findUserByUsername(username);
+            if (existing) {
+                res.status(400).json({ message: "Username already taken" });
+                return;
+            }
+            const currentUser = await dao.createUser({
+                ...req.body,
+                role: normalizeRole(role),
+            });
+            req.session["currentUser"] = currentUser;
+            res.json(currentUser);
+        } catch (err) {
+            console.error("Signup error:", err);
+            res.status(500).json({ message: "Signup failed. Please try again." });
+        }
     };
 
     const signin = async (req, res) => {
